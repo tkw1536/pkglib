@@ -16,19 +16,14 @@ import (
 
 //spellchecker:words inuse
 
-// Snapshot holds metrics at a specific instance.
+// Snapshot holds metrics at a specific point in time.
 type Snapshot struct {
-	// Time the snapshot was captured
-	Time time.Time
-
-	// memory in use
-	Bytes int64
-
-	// number of objects on the heap
-	Objects int64
+	Time    time.Time // time this snapshot represents
+	Bytes   int64     // memory in use
+	Objects int64     // number of objects on the heap
 }
 
-// Now returns a snapshot for the current time.
+// Now takes a snapshot for the current time.
 func Now() (s Snapshot) {
 	s.Time = time.Now()
 	s.Bytes, s.Objects = perf()
@@ -146,12 +141,12 @@ func Since(start Snapshot) (diff Diff) {
 }
 
 const (
-	measureHeapThreshold = 10 * 1024                           // number of bytes to be considered stable time
-	measureHeapSleep     = 50 * time.Millisecond               // amount of time to sleep between measuring cycles
-	measureMaxCycles     = int(time.Second / measureHeapSleep) // maximal cycles to run
+	perfThreshold = 10 * 1024                    // number of bytes to be considered stable time
+	perfSleep     = 50 * time.Millisecond        // amount of time to sleep between measuring cycles
+	perfMaxCycles = int(time.Second / perfSleep) // maximal cycles to run
 )
 
-// perf computes the current performance statistics.
+// perf computes the current performance statistics for [Now].
 //
 // bytes hold the amount of memory used by stack and heap together in bytes.
 // objects holds the number of objects on the heap.
@@ -167,7 +162,7 @@ func perf() (bytes int64, objects int64) {
 	var prevHeapUse, currentHeapUse uint64
 	var prevGCCount, currentGCCount uint32
 
-	for i := range measureMaxCycles {
+	for i := range perfMaxCycles {
 		// read heap statistics
 		runtime.ReadMemStats(&stats)
 		currentGCCount = stats.NumGC
@@ -175,7 +170,7 @@ func perf() (bytes int64, objects int64) {
 
 		// check that there has been a garbage collection cycle
 		// and the heap has been sufficiently stable
-		if i != 0 && currentGCCount > prevGCCount && math.Abs(float64(currentHeapUse-prevHeapUse)) < measureHeapThreshold {
+		if i != 0 && currentGCCount > prevGCCount && math.Abs(float64(currentHeapUse-prevHeapUse)) < perfThreshold {
 			break
 		}
 
@@ -185,7 +180,7 @@ func perf() (bytes int64, objects int64) {
 
 		// wait some time, and run the garbage collector
 		// for the next iteration
-		time.Sleep(measureHeapSleep)
+		time.Sleep(perfSleep)
 		runtime.GC()
 	}
 

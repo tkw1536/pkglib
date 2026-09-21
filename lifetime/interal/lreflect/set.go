@@ -8,7 +8,12 @@ import (
 
 //spellchecker:words unassignable unaddressable
 
-// UnsafeSetAnyValue is like v.Set(x) except that it permits a value obtained from an unexported field to be set.
+var (
+	errVIsInvalidValue = invalidValueError("v")
+	errXIsInvalidValue = invalidValueError("x")
+)
+
+// UnsafeSetAnyValue is like [reflect.Value.Set] except that it permits a value obtained from an unexported field to be set.
 // It never panics, and instead returns an error.
 //
 // DO NOT USE THIS UNLESS YOU KNOW WHAT YOU'RE DOING.
@@ -23,7 +28,7 @@ func UnsafeSetAnyValue(v, x reflect.Value) error {
 		}
 	}
 
-	// ensure that the types are
+	// ensure that the types are properly assignable.
 	xT := x.Type()
 	vT := v.Type()
 	if !xT.AssignableTo(vT) {

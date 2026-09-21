@@ -22,10 +22,7 @@ const (
 
 	errSPtrIsNilType = nilTypeError("sPtr")
 
-	errVIsInvalidValue = invalidValueError("v")
-	errVIsNilType      = nilTypeError("v")
-
-	errXIsInvalidValue = invalidValueError("x")
+	errVIsNilType = nilTypeError("v")
 )
 
 // noSliceError indicates that the type with the provided name is not a slice.
