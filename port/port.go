@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net"
 	"time"
+
+	"go.tkw01536.de/pkglib/errorsx"
 )
 
 var (
@@ -16,23 +18,41 @@ var (
 	errCloseListener = errors.New("failed to close listener")
 )
 
-// FindFreePort picks a random (positive) unassigned port on the given host.
-// It is only guaranteed to be free at the time the function is invoked, and other programs may race to claim it after the function returns.
+// FindFreePort picks a random (positive) unassigned port on the given hostname.
+//
+// It is assumed that tcpHostname only contains a hostname, such as an ip address or a locally resolvable name, and in particular that it does not contain a port.
+//
+// It is only guaranteed that the selected port is free at the time the function is invoked, and other programs may race to claim it after the function returns.
+// A caller that wishes to immediately use the selected port should use [UseFreePort] instead.
 // If no free port is found, or ctx expires, an error is returned.
-func FindFreePort(ctx context.Context, host string) (int, error) {
-	var lc net.ListenConfig
-	l, err := lc.Listen(ctx, "tcp", host+":0")
+func FindFreePort(ctx context.Context, tcpHostname string) (int, error) {
+	l, port, err := UseFreePort(ctx, tcpHostname)
 	if err != nil {
-		return 0, fmt.Errorf("%w: %w", errFindFreePort, err)
+		return 0, err
 	}
-	port := l.Addr().(*net.TCPAddr).Port
 	if err := l.Close(); err != nil {
 		return 0, fmt.Errorf("%w: %w", errCloseListener, err)
 	}
-	if port <= 0 {
-		return 0, errFreePortRange
-	}
 	return port, nil
+}
+
+// UseFreePort is like [FindFreePort] except that it returns a [net.Listener] on the selected port.
+// Unlike [FindFreePort] it therefore does not race with other programs.
+//
+// It is also guaranteed that the listener is valid if and only if err != nil.
+func UseFreePort(ctx context.Context, tcpHostname string) (net.Listener, int, error) {
+	var lc net.ListenConfig
+
+	l, err := lc.Listen(ctx, "tcp", net.JoinHostPort(tcpHostname, "0"))
+	if err != nil {
+		return nil, 0, fmt.Errorf("%w: %w", errFindFreePort, err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	if port <= 0 {
+		closeErr := l.Close()
+		return nil, 0, errorsx.Combine(closeErr, errFreePortRange)
+	}
+	return l, port, nil
 }
 
 const DefaultWaitPortInterval = 10 * time.Millisecond
